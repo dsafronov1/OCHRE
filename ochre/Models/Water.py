@@ -68,12 +68,15 @@ class StratifiedWaterModel(RCModel):
 
         # key variables for results
         self.draw_total = 0  # in L
+        self.draw_tank = 0  # water withdrawn from the tank, in L/min
         self.draw_tempered = None  # in L, for fixtures only
         self.h_delivered = 0  # heat delivered in outlet water, in W
         self.h_injections = 0  # heat from water heater, in W
         self.h_loss = 0  # conduction heat loss from tank, in W
         self.h_unmet_load = 0  # unmet load from outlet temperature, fixtures only, in W
         self.mains_temp = 0  # water mains temperature, in C
+        self.draw_tank_temperature = 0  # temperature of water withdrawn from the tank, in C
+        self.draw_total_temperature = 0  # temperature of total fixture/valve output, in C
         self.outlet_temp = 0  # temperature of outlet water, in C
 
         # mixed temperature (i.e. target temperature) setpoint for fixtures - Sink/Shower/Bath (SSB)
@@ -434,38 +437,33 @@ class StratifiedWaterModel(RCModel):
         # Only inputs and states are saved to self.results.
         results = super().generate_results()
 
-        if self.verbosity >= 3:
-            results["Hot Water Unmet Demand (kW)"] = self.h_unmet_load / 1000
-            results["Hot Water Outlet Temperature (C)"] = self.outlet_temp
+        self.add_output(results, "Hot Water Unmet Demand (kW)", self.h_unmet_load / 1000)
+        self.add_output(results, "Hot Water Outlet Temperature (C)", self.outlet_temp)
 
-        if self.verbosity >= 4:
-            # Actual water withdrawn from the water heater tank.
-            results["Hot Water Delivered (L/min)"] = self.draw_tank
-            results["Hot Water Delivered Temperature (C)"] = self.draw_tank_temperature
-            results["Hot Water Delivered (W)"] = self.h_delivered
+        # Actual water withdrawn from the water heater tank
+        self.add_output(results, "Hot Water Delivered (L/min)", self.draw_tank)
+        self.add_output(results, "Hot Water Delivered Temperature (C)", self.draw_tank_temperature)
+        self.add_output(results, "Hot Water Delivered (W)", self.h_delivered)
 
-        if self.verbosity >= 7:
-            results["Hot Water Heat Injected (W)"] = self.h_injections
+        self.add_output(results, "Hot Water Heat Injected (W)", self.h_injections)
 
-            # Total fixture/valve output, including cold water mixed with tank water.
-            results["Total Water Output Delivered (L/min)"] = self.draw_total
-            results["Total Water Output Delivered Temperature (C)"] = self.draw_total_temperature
+        # Total fixture/valve output, including cold water mixed with tank water
+        self.add_output(results, "Total Water Output Delivered (L/min)", self.draw_total)
+        self.add_output(results, "Total Water Output Delivered Temperature (C)", self.draw_total_temperature)
 
-            results["Hot Water Heat Loss (W)"] = self.h_loss
-
-            if "pcm" in self.name.lower():
-                results["Hot Water Average Temperature (C)"] = (
-                    self.states[:self.n_nodes].dot(self.vol_fractions)
-                )
-            else:
-                results["Hot Water Average Temperature (C)"] = (
-                    self.states.dot(self.vol_fractions)
-                )
-
-            results["Hot Water Maximum Temperature (C)"] = self.states.max()
-            results["Hot Water Minimum Temperature (C)"] = self.states.min()
-            results["Hot Water Mains Temperature (C)"] = self.mains_temp
-
+        self.add_output(results, "Hot Water Heat Loss (W)", self.h_loss)
+        if "pcm" in self.name.lower():
+            # PCM models append PCM states after the water nodes; average water nodes only
+            self.add_output(
+                results,
+                "Hot Water Average Temperature (C)",
+                lambda: self.states[: self.n_nodes].dot(self.vol_fractions),
+            )
+        else:
+            self.add_output(results, "Hot Water Average Temperature (C)", lambda: self.states.dot(self.vol_fractions))
+        self.add_output(results, "Hot Water Maximum Temperature (C)", lambda: self.states.max())
+        self.add_output(results, "Hot Water Minimum Temperature (C)", lambda: self.states.min())
+        self.add_output(results, "Hot Water Mains Temperature (C)", self.mains_temp)
         return results
 
 
