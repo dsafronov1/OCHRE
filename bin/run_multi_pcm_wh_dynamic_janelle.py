@@ -24,6 +24,14 @@ import copy
 import re
 
 
+# Set True to run only one no-PCM case: the first scenario, setpoint, and volume.
+# All configured tests (FHR and UEF by default) still run for that case.
+RUN_DEFAULT_ONLY = True
+
+# Set True to rerun every selected case and recalculate draw outputs, even if cached.
+IGNORE_CACHE = True
+
+
 RUNNER_ROOT = Path(__file__).resolve().parent.parent
 
 # ANSI Terminal color codes
@@ -1588,6 +1596,8 @@ def scenario_task_count(scenario, run_default_no_pcm, tests=None):
         * len(scenario["sa_ratios"])
         * len(scenario["h_values"])
     )
+    if scenario.get("run_default_only", False):
+        pcm_grid_count = 0
     baseline_count = int(bool(run_default_no_pcm))
     return len(tests) * setpoint_volume_pairs * (baseline_count + pcm_grid_count)
 
@@ -1672,6 +1682,9 @@ def build_scenario_tasks(
                     if test_type == "FHR":
                         baseline_paths_by_group[group] = scenario_folder / f"{no_pcm_title}.csv"
                     task_index += 1
+
+                if scenario.get("run_default_only", False):
+                    continue
 
                 for pcm_file_name in scenario["pcm_file_names"]:
                     for volume_fraction in scenario["volume_fractions"]:
@@ -2211,12 +2224,17 @@ def run_scenario(
         scenario_results_path=scenario_results_path,
         tasks=tasks,
     )
-    cache_identity_matches = _cache_identity_matches(scenario_folder, cache_payload)
-    cached_tasks = cached_scenario_tasks(
-        tasks,
-        scenario_folder,
-        cache_payload,
-    )
+    if IGNORE_CACHE:
+        cache_identity_matches = False
+        cached_tasks = []
+        print(f"{YELLOW}Ignoring cache; rerunning all {len(tasks)} task(s){RESET}")
+    else:
+        cache_identity_matches = _cache_identity_matches(scenario_folder, cache_payload)
+        cached_tasks = cached_scenario_tasks(
+            tasks,
+            scenario_folder,
+            cache_payload,
+        )
     removed_legacy_artifacts = cleanup_legacy_task_artifacts(tasks)
     if removed_legacy_artifacts:
         print(
@@ -2438,6 +2456,21 @@ def main(argv=None):
         config["image_scale"] = args.image_scale
     if args.draw_outputs_csv is not None:
         config["draw_outputs_csv"] = str(args.draw_outputs_csv)
+
+    if RUN_DEFAULT_ONLY:
+        scenario = copy.deepcopy(config["scenarios"][0])
+        scenario["setpoints_f"] = scenario["setpoints_f"][:1]
+        scenario["volumes_gal"] = scenario["volumes_gal"][:1]
+        scenario["run_default_no_pcm"] = True
+        scenario["run_default_only"] = True
+        scenario["folder_name"] = (
+            f"{scenario['folder_name'] or scenario['name']}-default-only"
+        )
+        config["scenarios"] = [scenario]
+        print(
+            f"Default-only mode: {scenario['setpoints_f'][0]:g}F, "
+            f"{scenario['volumes_gal'][0]:g}gal, no PCM"
+        )
 
     export_draw_outputs = bool(config.get("export_draw_outputs", False))
     export_draw_outputs = export_draw_outputs or args.export_draw_outputs

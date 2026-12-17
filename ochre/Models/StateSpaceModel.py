@@ -82,7 +82,7 @@ class StateSpaceModel(Simulator):
 
         # Update output values
         self.outputs = self.C.dot(self.states) + self.D.dot(self.inputs)
-
+        
         # Reduce model order (i.e. number of states)
         self.reduced = False
         self.transformation_matrix = None
@@ -306,7 +306,6 @@ class StateSpaceModel(Simulator):
         # Calculate new states and outputs
         self.next_states = self.A.dot(self.states) + self.B.dot(self.inputs)
         self.next_outputs = self.C.dot(self.next_states) + self.D.dot(self.inputs)
-
         super().update_model(control_signal)
 
     def get_inputs(self):

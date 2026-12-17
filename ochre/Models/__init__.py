@@ -3,7 +3,7 @@ from .RCModel import RCModel, OneNodeRCModel
 from .Humidity import HumidityModel
 from .Envelope import Zone, Boundary, Envelope
 from .Water import StratifiedWaterModel, OneNodeWaterModel, TwoNodeWaterModel, IdealWaterModel
-from .WaterPCM import TankWithMultiPCM, TankWithMultiPCMExternal
+from .WaterPCM import TankWithPCM, TankWithMultiPCM, TankWithMultiPCMExternal
 
 __all__ = [
     "StateSpaceModel",
@@ -18,6 +18,7 @@ __all__ = [
     "OneNodeWaterModel",
     "TwoNodeWaterModel",
     "IdealWaterModel",
+    "TankWithPCM",
     "TankWithMultiPCM",
     "TankWithMultiPCMExternal",
 ]
